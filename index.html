@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mota Filho — Agendamento de Espaços</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+
+  <a href="#agendar" class="skip-link">Ir para o formulário de agendamento</a>
+
+  <!-- PROFILE MODAL -->
+  <div class="profile-modal-overlay" id="profileModalOverlay">
+    <div class="profile-modal">
+      <h2>Editar perfil</h2>
+      <div class="profile-field">
+        <label>Nome completo</label>
+        <input type="text" id="profileNome" placeholder="Seu nome" />
+      </div>
+      <div class="profile-field">
+        <label>E-mail</label>
+        <input type="email" id="profileEmail" placeholder="email@escola.edu.br" readonly
+          style="opacity:.6;cursor:not-allowed;" />
+      </div>
+      <div class="profile-field">
+        <label>Nova senha <small style="font-weight:400;opacity:.7">(deixe em branco para manter)</small></label>
+        <input type="password" id="profileSenha" placeholder="••••••••" />
+      </div>
+      <div class="profile-modal-footer">
+        <button class="btn-cancel-profile" onclick="fecharEditarPerfil()">Cancelar</button>
+        <button class="btn-save-profile" onclick="salvarPerfil()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEEDBACK MODAL -->
+  <div class="feedback-modal-overlay" id="feedbackModalOverlay">
+    <div class="feedback-modal">
+      <h2>Feedback da aula</h2>
+      <p id="feedbackReservaInfo">Avalie sua experiência com o espaço reservado.</p>
+      <div class="star-rating" id="starRating">
+        <button class="star-btn" data-val="1" onclick="setStarRating(1)">⭐</button>
+        <button class="star-btn" data-val="2" onclick="setStarRating(2)">⭐</button>
+        <button class="star-btn" data-val="3" onclick="setStarRating(3)">⭐</button>
+        <button class="star-btn" data-val="4" onclick="setStarRating(4)">⭐</button>
+        <button class="star-btn" data-val="5" onclick="setStarRating(5)">⭐</button>
+      </div>
+      <textarea class="feedback-textarea" id="feedbackTexto"
+        placeholder="Descreva sua experiência com o espaço (opcional)..."></textarea>
+      <div class="feedback-footer">
+        <button class="btn-cancel-feedback" onclick="fecharFeedbackModal()">Cancelar</button>
+        <button class="btn-send-feedback" onclick="enviarFeedback()">Enviar feedback</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESQUECEU SENHA MODAL -->
+  <div class="login-overlay" id="esqueciOverlay" style="display:none;z-index:99100;">
+    <div class="login-box">
+      <div class="login-logo" style="font-size:1.4rem;">Recuperar senha</div>
+      <p class="login-subtitle">Redefina sua senha de acesso</p>
+
+      <!-- PASSO 1: Informar e-mail -->
+      <div id="esqueciPasso1">
+        <div class="login-field">
+          <label for="esqueciEmail">E-mail cadastrado</label>
+          <input type="email" id="esqueciEmail" placeholder="nome@escola.edu.br" />
+        </div>
+        <div class="login-error" id="esqueciError1"></div>
+        <button class="btn-login" onclick="verificarEmailEsqueci()">Verificar e-mail →</button>
+        <p class="login-hint" style="margin-top:14px;">
+          <button onclick="fecharEsqueciSenha()"
+            style="background:none;border:none;color:var(--green);font-weight:600;cursor:pointer;font-family:var(--font-b);font-size:.85rem;padding:0;">←
+            Voltar ao login</button>
+        </p>
+      </div>
+
+      <!-- PASSO 2: Nova senha -->
+      <div id="esqueciPasso2" style="display:none;">
+        <p
+          style="font-size:.85rem;color:var(--text-sub);margin-bottom:20px;background:var(--green-pale);border-radius:10px;padding:12px;color:var(--green);">
+          E-mail encontrado! Defina sua nova senha abaixo.
+        </p>
+        <div class="login-field">
+          <label for="esqueciNovaSenha">Nova senha</label>
+          <input type="password" id="esqueciNovaSenha" placeholder="Mínimo 4 caracteres" />
+        </div>
+        <div class="login-field">
+          <label for="esqueciNovaSenha2">Confirmar nova senha</label>
+          <input type="password" id="esqueciNovaSenha2" placeholder="Repita a nova senha" />
+        </div>
+        <div class="login-error" id="esqueciError2"></div>
+        <button class="btn-login" onclick="redefinirSenha()">Redefinir senha →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- SEMESTRE MODAL -->
+  <div class="semester-modal-overlay" id="semesterModalOverlay">
+    <div class="semester-modal">
+      <h2>📅 Agendar por Semestre</h2>
+      <p class="sm-desc">Reserve o laboratório automaticamente para todas as aulas do semestre. O sistema gerará uma reserva para cada aula no período selecionado.</p>
+      <div class="sm-grid">
+        <div class="sm-group">
+          <label>Espaço *</label>
+          <select id="smEspaco">
+            <option value="" disabled selected>Selecione...</option>
+            <option>Lab. Línguas</option>
+            <option>Lab. Informática</option>
+            <option>Auditório</option>
+          </select>
+        </div>
+        <div class="sm-group">
+          <label>Turma / Disciplina *</label>
+          <input type="text" id="smTurma" placeholder="Ex: 2º A – Matemática" />
+        </div>
+        <div class="sm-group">
+          <label>Data de início *</label>
+          <input type="date" id="smDataInicio" />
+        </div>
+        <div class="sm-group">
+          <label>Data de fim *</label>
+          <input type="date" id="smDataFim" />
+        </div>
+        <div class="sm-group full">
+          <label>Dias da semana *</label>
+          <div class="dias-semana-grid" id="diasSemanaGrid">
+            <button type="button" class="dia-btn" data-dia="0">Dom</button>
+            <button type="button" class="dia-btn" data-dia="1">Seg</button>
+            <button type="button" class="dia-btn" data-dia="2">Ter</button>
+            <button type="button" class="dia-btn" data-dia="3">Qua</button>
+            <button type="button" class="dia-btn" data-dia="4">Qui</button>
+            <button type="button" class="dia-btn" data-dia="5">Sex</button>
+            <button type="button" class="dia-btn" data-dia="6">Sáb</button>
+          </div>
+        </div>
+        <div class="sm-group full">
+          <label>Horários * <small style="font-weight:400;opacity:.65">(selecione todos os horários da aula)</small></label>
+          <div class="edit-slots-grid" id="smSlotsGrid"></div>
+          <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px;" id="smSlotsHint">Selecione 1 ou 2 horários</div>
+        </div>
+        <div class="sm-group full">
+          <label>Prévia</label>
+          <div class="sm-preview" id="smPreview">Preencha os campos acima para ver a prévia.</div>
+        </div>
+      </div>
+      <div class="sm-footer">
+        <button class="btn-sm-cancel" onclick="fecharSemesterModal()">Cancelar</button>
+        <button class="btn-sm-confirm" onclick="confirmarAgendamentoSemestre()">🗓️ Confirmar todas as aulas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIA MODAL (calendário) -->
+  <div class="dia-modal-overlay" id="diaModalOverlay">
+    <div class="dia-modal">
+      <h3>
+        <span id="diaModalTitulo">📅 Reservas do dia</span>
+        <button class="dia-modal-close" onclick="fecharDiaModal()">✕</button>
+      </h3>
+      <div id="diaModalContent"></div>
+      <div class="dia-modal-footer">
+        <button class="btn-dia-close" onclick="fecharDiaModal()">Fechar</button>
+        <button class="btn-dia-agendar" onclick="fecharDiaModal();document.getElementById('agendar').scrollIntoView({behavior:'smooth'})">📅 Agendar neste dia</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- LOGIN OVERLAY -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <div class="login-logo">Antônio Mota Filho</div>
+      <p class="login-subtitle">Sistema de Agendamento de Espaços Escolares</p>
+
+      <!-- Abas Entrar / Criar conta -->
+      <div class="login-role-tabs" style="margin-bottom:24px;">
+        <button class="login-role-tab active" id="tabEntrar" onclick="switchAuthTab('entrar')">Entrar</button>
+        <button class="login-role-tab" id="tabCadastro" onclick="switchAuthTab('cadastro')">Criar conta</button>
+      </div>
+
+      <!-- PAINEL ENTRAR -->
+      <div id="painelEntrar">
+        <div class="login-field">
+          <label for="loginEmail">E-mail institucional</label>
+          <input type="email" id="loginEmail" placeholder="nome@prof.ce.gov.br" autocomplete="email" />
+        </div>
+        <div class="login-field">
+          <label for="loginSenha">Senha</label>
+          <input type="password" id="loginSenha" placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;text-align:left;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="lembrarMe"
+              style="width:16px;height:16px;accent-color:var(--green);cursor:pointer;" />
+            <span style="font-size:.82rem;color:var(--text-sub);">Manter-me conectado</span>
+          </label>
+          <button onclick="abrirEsqueciSenha()"
+            style="background:none;border:none;color:var(--green);font-weight:600;cursor:pointer;font-family:var(--font-b);font-size:.8rem;padding:0;">Esqueceu a senha?</button>
+        </div>
+        <div class="login-error" id="loginError"></div>
+        <button class="btn-login" onclick="tentarLogin()">Entrar &#8594;</button>
+        <p class="login-hint" style="margin-top:16px;">
+          Não tem conta? <button onclick="switchAuthTab('cadastro')"
+            style="background:none;border:none;color:var(--green);font-weight:700;cursor:pointer;font-family:var(--font-b);font-size:.82rem;padding:0;">Crie uma agora</button>
+        </p>
+      </div>
+
+      <!-- PAINEL CRIAR CONTA -->
+      <div id="painelCadastro" style="display:none;">
+        <div class="login-field">
+          <label for="cadNome">Nome<span style="color:var(--orange);">*</span></label>
+          <input type="text" id="cadNome" placeholder="Ex: Ana Silva" autocomplete="name" />
+        </div>
+        <div class="login-field">
+          <label for="cadEmail">E-mail institucional <span style="color:var(--orange);">*</span></label>
+          <input type="email" id="cadEmail" placeholder="nome@escola.edu.br" autocomplete="email" />
+        </div>
+        <div class="login-field">
+          <label for="cadSenha">Senha <span style="color:var(--orange);">*</span></label>
+          <input type="password" id="cadSenha" placeholder="Mínimo 4 caracteres" autocomplete="new-password" />
+        </div>
+        <div class="login-field" style="margin-bottom:20px;">
+          <label for="cadSenha2">Confirmar senha <span style="color:var(--orange);">*</span></label>
+          <input type="password" id="cadSenha2" placeholder="Repita a senha" autocomplete="new-password" />
+        </div>
+        <div class="login-divider"></div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:20px;text-align:left;">
+          <input type="checkbox" id="lembrarMeCad"
+            style="width:16px;height:16px;accent-color:var(--green);cursor:pointer;" />
+          <span style="font-size:.82rem;color:var(--text-sub);">Manter-me conectado após cadastro</span>
+        </label>
+        <div class="login-error" id="cadError"></div>
+        <button class="btn-login" onclick="tentarCadastro()">Criar conta &#8594;</button>
+        <p class="login-hint" style="margin-top:16px;">
+          Já tem conta? <button onclick="switchAuthTab('entrar')"
+            style="background:none;border:none;color:var(--green);font-weight:700;cursor:pointer;font-family:var(--font-b);font-size:.82rem;padding:0;">Faça login</button>
+        </p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+     ADMIN PANEL
+══════════════════════════════════════════ -->
+  <div class="admin-overlay" id="adminOverlay">
+    <div class="admin-header">
+      <div class="admin-title"><span>⚙️</span>Painel Administrativo — AMF</div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span style="color:rgba(255,255,255,.6);font-size:.82rem;" id="adminUserName"></span>
+        <button class="admin-close" onclick="fecharAdmin()">← Voltar ao site</button>
+      </div>
+    </div>
+    <div class="admin-body">
+      <!-- Stats -->
+      <div class="admin-stats" id="adminStats"></div>
+
+      <!-- Approval mode toggle -->
+      <div class="approval-banner">
+        <div class="ab-icon">🔔</div>
+        <div class="ab-text">
+          <strong>Modo de aprovação</strong>
+          <span>Quando ativado, novas reservas ficam <em>pendentes</em> até aprovação manual.</span>
+        </div>
+        <div class="toggle-wrap" onclick="toggleApprovalMode()">
+          <div class="toggle-switch" id="approvalToggle"></div>
+          <span class="toggle-label" id="approvalLabel">Desativado</span>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="adminTab('todas')">📋 Todas</button>
+        <button class="admin-tab" onclick="adminTab('pendente')">⏳ Pendentes</button>
+        <button class="admin-tab" onclick="adminTab('confirmado')">✅ Confirmadas</button>
+        <button class="admin-tab" onclick="adminTab('cancelado')">❌ Canceladas</button>
+        <button class="admin-tab" onclick="adminTab('historico')">📁 Histórico</button>
+        <button class="admin-tab" onclick="adminTab('semestre')">📅 Semestrais</button>
+        <button class="admin-tab" onclick="adminTab('feedbacks')">⭐ Feedbacks</button>
+        <button class="admin-tab admin-tab-relatorios" onclick="adminTab('relatorios')">📊 Relatórios</button>
+      </div>
+      <div id="adminTableWrap"></div>
+
+    </div>
+  </div>
+
+  <!-- JUSTIFICAR FALTA MODAL -->
+  <div class="cancel-modal-overlay" id="faltaModalOverlay">
+    <div class="cancel-modal">
+      <h2>⚠️ Justificar falta</h2>
+      <p>Você faltou a esta reserva. Por favor, justifique sua ausência para manter seu histórico em dia.</p>
+      <label for="faltaReason">Justificativa da falta *</label>
+      <textarea id="faltaReason" placeholder="Ex: Problema de saúde, reunião urgente, evento escolar..."></textarea>
+      <div class="cancel-modal-footer">
+        <button class="btn-keep" onclick="fecharFaltaModal()">Cancelar</button>
+        <button class="btn-confirm-cancel" style="background:var(--orange);" onclick="confirmarFalta()">Registrar
+          justificativa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+     CANCEL REASON MODAL
+══════════════════════════════════════════ -->
+  <div class="cancel-modal-overlay" id="cancelModalOverlay">
+    <div class="cancel-modal">
+      <h2>❌ Cancelar agendamento</h2>
+      <p>Por favor, informe o motivo do cancelamento. Isso ajuda a melhorar o gerenciamento dos espaços.</p>
+      <label for="cancelReason">Justificativa *</label>
+      <textarea id="cancelReason" placeholder="Ex: Aula suspensa, conflito de horário, evento escolar..."></textarea>
+      <div class="cancel-modal-footer">
+        <button class="btn-keep" onclick="fecharCancelModal()">Manter reserva</button>
+        <button class="btn-confirm-cancel" onclick="confirmarCancelamento()">Confirmar cancelamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+     NAV
+══════════════════════════════════════════ -->
+  <nav id="navbar" role="navigation" aria-label="Navegação principal">
+    <a href="#inicio" class="nav-logo" aria-label="AMF – início">
+      <span class="dot" aria-hidden="true"></span>Antônio Mota Filho
+    </a>
+    <ul class="nav-links" role="list">
+      <li><a href="#inicio">Início</a></li>
+      <li><a href="#espacos">Espaços</a></li>
+      <li><a href="#calendario">Calendário</a></li>
+      <li><a href="#reservas">Reservas</a></li>
+      <li><a href="#suporte">Suporte</a></li>
+      <li><a href="#agendar" class="btn-nav">Agendar agora</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" aria-label="Alternar tema">
+        <span id="themeIcon">🌙</span> <span id="themeLabel">Escuro</span>
+      </button>
+      <div class="user-dropdown-wrap" id="userDropdownWrap">
+        <div class="user-badge" id="userBadge" onclick="toggleUserDropdown()">
+          <div class="ua" id="userAvatar">?</div>
+          <span id="userBadgeName">–</span>
+          <span style="font-size:.65rem;opacity:.7;">▾</span>
+        </div>
+        <div class="user-dropdown" id="userDropdown">
+          <div class="ud-header">
+            <div class="ud-name" id="udName">–</div>
+            <div class="ud-email" id="udEmail">–</div>
+          </div>
+          <button class="ud-item" onclick="closeDropdown();abrirEditarPerfil()">✏️ Editar perfil</button>
+          <button class="ud-item" id="udAdminBtn" onclick="closeDropdown();abrirAdmin()" style="display:none;">⚙️ Painel
+            administrativo</button>
+          <div class="ud-divider"></div>
+          <button class="ud-item danger" onclick="closeDropdown();sairDaConta()">🚪 Sair da conta</button>
+        </div>
+      </div>
+      <button class="hamburger" aria-label="Abrir menu" aria-expanded="false" id="hamburger">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <nav class="mobile-menu" id="mobileMenu" aria-label="Menu mobile">
+    <a href="#inicio">Início</a>
+    <a href="#espacos">Espaços</a>
+    <a href="#calendario">Calendário</a>
+    <a href="#reservas">Reservas</a>
+    <a href="#suporte">Suporte</a>
+    <a href="#agendar" class="btn-mob">Agendar agora</a>
+  </nav>
+
+  <!-- ══════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════ -->
+  <main>
+
+    <!-- HERO -->
+    <section id="inicio" aria-label="Início">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-badge"><span class="pulse" aria-hidden="true"></span>Sistema online 24h</div>
+        <h1 class="hero-title">Reserve o espaço<br><span class="hl-green">certo</span> para o<br>momento <span
+            class="hl-orange">certo</span></h1>
+        <p class="hero-sub">Agendamento rápido e sem burocracia de laboratórios de línguas, informática e o auditório da
+          escola. Tudo em um só lugar.</p>
+        <div class="hero-ctas">
+          <a href="#agendar" class="btn-primary">📅 Fazer agendamento</a>
+          <a href="#espacos" class="btn-secondary">Ver espaços</a>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-card-stack">
+          <div class="hc hc-1">
+            <span class="label">faça agora</span>
+            <span class="space-name">o próximo agendamento</span>
+            <span class="time">—</span>
+          </div>
+          <div class="hc hc-2">
+            <div class="hc-title">Disponibilidade hoje</div>
+            <div class="slot-list">
+              <div class="slot-item"><span class="slot-dot green"></span>08:00 – Livre</div>
+              <div class="slot-item"><span class="slot-dot orange"></span>10:00 – Reservado</div>
+              <div class="slot-item"><span class="slot-dot green"></span>13:20 – Livre</div>
+              <div class="slot-item"><span class="slot-dot gray"></span>17:00 – Encerrado</div>
+            </div>
+          </div>
+          <div class="hc hc-3">
+            <div class="icon">✅</div>
+            <div class="txt">
+              <div class="t1">Confirmados hoje</div>
+              <div class="t2">0 reservas</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <div class="stats-bar" role="region" aria-label="Números do sistema">
+      <div class="stat-item"><span class="stat-num" id="statEspacos" data-target="3">0</span><span
+          class="stat-label">Espaços
+          disponíveis</span></div>
+      <div class="stat-item"><span class="stat-num" id="statAgendamentos" data-target="0">0</span><span
+          class="stat-label">Agendamentos
+          realizados</span></div>
+      <div class="stat-item"><span class="stat-num" id="statSatisfacao" data-target="99">0</span><span
+          class="stat-label">% de
+          satisfação</span></div>
+      <div class="stat-item"><span class="stat-num" id="statHoras" data-target="24">0</span><span
+          class="stat-label">Horas de
+          disponibilidade</span></div>
+    </div>
+
+    <!-- ESPAÇOS -->
+    <section id="espacos" aria-label="Espaços disponíveis">
+      <div class="section-header">
+        <div class="section-tag">Espaços</div>
+        <h2 class="section-title">Conheça os ambientes<br>disponíveis para reserva</h2>
+        <p class="section-sub">Laboratórios equipados e auditório moderno prontos para suas atividades pedagógicas.</p>
+      </div>
+      <div class="spaces-grid">
+        <article class="space-card" aria-label="Laboratório de Línguas" onclick="abrirSpaceModal('Lab. Línguas')">
+          <div class="space-img green-bg">🗣️</div>
+          <div class="space-body">
+            <h3 class="space-name">Laboratório de Línguas</h3>
+            <p class="space-desc">24 computadores com acesso à internet, projetor multimídia e quadro. Ideal
+              para aulas práticas de tecnologia.</p>
+            <div class="space-chips"><span class="chip">24 PCs</span><span class="chip">Projetor</span><span
+                class="chip">Wi-Fi</span><span class="chip">Ar-condicionado</span></div>
+            <div class="space-footer">
+              <div class="availability avail" aria-label="Disponibilidade Lab Línguas">
+                <span class="dot-avail green" aria-hidden="true"></span>Disponível agora
+              </div>
+              <button class="btn-agendar" onclick="event.stopPropagation();preencherEspaco('Lab. Línguas')"
+                aria-label="Agendar Laboratório de Línguas">Agendar</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="space-card" aria-label="Laboratório de Informática"
+          onclick="abrirSpaceModal('Lab. Informática')">
+          <div class="space-img orange-bg">💻</div>
+          <div class="space-body">
+            <h3 class="space-name">Laboratório de Informática</h3>
+            <p class="space-desc">24 computadores com acesso à internet, projetor multimídia e quadro. Ideal
+              para aulas práticas de tecnologia.</p>
+            <div class="space-chips"><span class="chip">24 PCs</span><span class="chip">Projetor</span><span
+                class="chip">Wi-Fi</span><span class="chip">Ar-condicionado</span></div>
+            <div class="space-footer">
+              <div class="availability avail" aria-label="Disponibilidade Lab Informática">
+                <span class="dot-avail green" aria-hidden="true"></span>Disponível agora
+              </div>
+              <button class="btn-agendar orange-btn"
+                onclick="event.stopPropagation();preencherEspaco('Lab. Informática')"
+                aria-label="Agendar Laboratório de Informática">Agendar</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="space-card" aria-label="Auditório" onclick="abrirSpaceModal('Auditório')">
+          <div class="space-img dark-bg">🎭</div>
+          <div class="space-body">
+            <h3 class="space-name">Auditório</h3>
+            <p class="space-desc">Capacidade para 200 pessoas, palco equipado, sistema de som profissional, projetor e
+              cabine de som.</p>
+            <div class="space-chips"><span class="chip">200 lugares</span><span class="chip">Som
+                profissional</span><span class="chip">Palco</span><span class="chip">Acessível</span></div>
+            <div class="space-footer">
+              <div class="availability avail" aria-label="Disponibilidade Auditório">
+                <span class="dot-avail green" aria-hidden="true"></span>Disponível agora
+              </div>
+              <button class="btn-agendar" onclick="event.stopPropagation();preencherEspaco('Auditório')"
+                aria-label="Agendar Auditório">Agendar</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- CALENDÁRIO VISUAL -->
+    <section id="calendario" aria-label="Calendário de reservas">
+      <div class="section-header">
+        <div class="section-tag">Calendário</div>
+        <h2 class="section-title">Veja a disponibilidade<br>no calendário</h2>
+        <p class="section-sub">Visualize todos os agendamentos por espaço e data de forma clara e intuitiva.</p>
+      </div>
+      <div class="calendar-wrap">
+        <div class="cal-filter" id="calFilter">
+          <button class="cal-filter-btn active" data-space="todos" onclick="setCalFilter('todos')">Todos</button>
+          <button class="cal-filter-btn" data-space="Lab. Línguas" onclick="setCalFilter('Lab. Línguas')">🗣️ Lab.
+            Línguas</button>
+          <button class="cal-filter-btn" data-space="Lab. Informática" onclick="setCalFilter('Lab. Informática')">💻
+            Lab. Informática</button>
+          <button class="cal-filter-btn" data-space="Auditório" onclick="setCalFilter('Auditório')">🎭
+            Auditório</button>
+        </div>
+        <div class="cal-header">
+          <button class="cal-nav-btn" onclick="navCalendario(-1)" aria-label="Mês anterior">◀</button>
+          <div class="cal-month" id="calMonth"></div>
+          <button class="cal-nav-btn" onclick="navCalendario(1)" aria-label="Próximo mês">▶</button>
+        </div>
+        <div class="cal-grid-header">
+          <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+        </div>
+        <div class="cal-grid" id="calGrid" aria-label="Grade do calendário"></div>
+        <div class="cal-legenda">
+          <div class="cal-legenda-item"><div class="cal-leg-dot" style="background:var(--green-pale);border:1px solid var(--green);"></div> Confirmado</div>
+          <div class="cal-legenda-item"><div class="cal-leg-dot" style="background:var(--orange-pale);border:1px solid var(--orange);"></div> Pendente</div>
+          <div class="cal-legenda-item"><div class="cal-leg-dot" style="background:rgba(26,122,74,.15);border-left:2px solid var(--green);"></div> Semestral</div>
+          <div class="cal-legenda-item"><div class="cal-leg-dot" style="background:var(--orange-pale);border:1px solid var(--orange);"></div> Feriado</div>
+          <div class="cal-legenda-item"><div class="cal-leg-dot" style="border:2px solid var(--green);"></div> Hoje</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- AGENDAR -->
+    <section id="agendar" aria-label="Formulário de agendamento">
+      <div class="section-header">
+        <div class="section-tag">Agendamento</div>
+        <h2 class="section-title">Faça sua reserva<br>em minutos</h2>
+        <p class="section-sub">Preencha o formulário abaixo e receba a confirmação instantaneamente.</p>
+      </div>
+      <div class="form-container">
+        <form id="agendaForm" novalidate aria-label="Formulário de agendamento de espaço">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="nome">Nome completo *</label>
+              <input type="text" id="nome" name="nome" placeholder="Ex: Noah Alves" required autocomplete="name"
+                aria-required="true" />
+            </div>
+            <div class="form-group">
+              <label for="email">E-mail institucional *</label>
+              <input type="email" id="email" name="email" placeholder="nome@escola.edu.br" required autocomplete="email"
+                aria-required="true" />
+            </div>
+            <div class="form-group">
+              <label for="turma">Turma / Disciplina *</label>
+              <input type="text" id="turma" name="turma" placeholder="Ex: 1º A – Biologia" required
+                aria-required="true" />
+            </div>
+            <div class="form-group">
+              <label for="espaco">Espaço desejado *</label>
+              <select id="espaco" name="espaco" required aria-required="true">
+                <option value="" disabled selected>Selecione...</option>
+                <option>Lab. Línguas</option>
+                <option>Lab. Informática</option>
+                <option>Auditório</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="data">Data *</label>
+              <input type="date" id="data" name="data" required aria-required="true" />
+            </div>
+            <div class="form-group">
+              <label>Duração <small style="font-weight:400;opacity:.6">(automática)</small></label>
+              <div id="duracaoDisplay"
+                style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:14px 18px;color:rgba(255,255,255,.5);font-size:.9rem;">
+                Selecione 1 ou 2 horários acima</div>
+            </div>
+            <div class="form-group full">
+              <label>Horário preferencial * <span style="font-size:.75rem;font-weight:400;opacity:.6">(escolha até 2
+                  horários)</span></label>
+              <div class="slots-grid" role="group" aria-label="Seleção de horário">
+                <button type="button" class="time-slot" data-time="07:20" aria-pressed="false">07:20</button>
+                <button type="button" class="time-slot" data-time="08:10" aria-pressed="false">08:10</button>
+                <button type="button" class="time-slot intervalo" data-time="09:00" disabled
+                  aria-label="09:00 – intervalo" aria-disabled="true">09:00</button>
+                <button type="button" class="time-slot" data-time="09:20" aria-pressed="false">09:20</button>
+                <button type="button" class="time-slot" data-time="10:10" aria-pressed="false">10:10</button>
+                <button type="button" class="time-slot" data-time="11:00" aria-pressed="false">11:00</button>
+                <button type="button" class="time-slot intervalo" data-time="12:00" disabled aria-label="12:00 – almoço"
+                  aria-disabled="true">12:00</button>
+                <button type="button" class="time-slot" data-time="13:20" aria-pressed="false">13:20</button>
+                <button type="button" class="time-slot" data-time="14:10" aria-pressed="false">14:10</button>
+                <button type="button" class="time-slot intervalo" data-time="15:00" disabled
+                  aria-label="15:00 – intervalo" aria-disabled="true">15:00</button>
+                <button type="button" class="time-slot" data-time="15:20" aria-pressed="false">15:20</button>
+                <button type="button" class="time-slot" data-time="16:10" aria-pressed="false">16:10</button>
+                <button type="button" class="time-slot intervalo" data-time="17:00" disabled
+                  aria-label="17:00 – intervalo" aria-disabled="true">17:00</button>
+              </div>
+              <div class="slots-hint" id="slotsHint">Clique em um horário para selecionar. Clique em outro para
+                adicionar 2ª aula.</div>
+              <div class="aulas-badge" id="aulasBadge">📚 2 aulas selecionadas (100 min)</div>
+            </div>
+            <div class="form-group full">
+              <label for="obs">Observações</label>
+              <textarea id="obs" name="obs" placeholder="Descreva o objetivo do uso na aula."></textarea>
+            </div>
+          </div>
+          <div class="form-submit" style="flex-direction:column;align-items:center;gap:14px;">
+            <button type="submit" class="btn-submit"><span>Confirmar agendamento</span><span
+                aria-hidden="true">→</span></button>
+            <button type="button" onclick="abrirSemesterModal()" style="background:none;border:1.5px solid rgba(255,255,255,.3);border-radius:99px;color:rgba(255,255,255,.8);font-family:var(--font-b);font-size:.88rem;font-weight:600;padding:12px 28px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s;" onmouseover="this.style.background='rgba(255,255,255,.1)'" onmouseout="this.style.background='none'">
+              📅 Agendar por semestre <span style="font-size:.72rem;opacity:.7;">(todas as aulas do período)</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- MINHAS RESERVAS -->
+    <section id="reservas" aria-label="Minhas reservas">
+      <div class="section-header">
+        <div class="section-tag" id="reservasSectionTag">Minhas reservas</div>
+        <h2 class="section-title" id="reservasSectionTitle">Acompanhe seus<br>agendamentos</h2>
+        <p class="section-sub" id="reservasSectionSub">Veja todas as suas reservas ativas e pendentes em um só lugar.
+        </p>
+      </div>
+      <div class="reservas-list" id="reservasList" aria-live="polite" aria-label="Lista de reservas"></div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- SUPORTE -->
+    <section id="suporte" aria-label="Suporte e perguntas frequentes">
+      <div class="section-header">
+        <div class="section-tag">Suporte</div>
+        <h2 class="section-title">Precisa de ajuda?<br>Estamos aqui</h2>
+        <p class="section-sub">Dúvidas frequentes e canal direto com a equipe de gestão de espaços.</p>
+      </div>
+      <div class="suporte-grid">
+        <div>
+          <div class="faq-list" role="list">
+            <div class="faq-item" role="listitem">
+              <div class="faq-q" tabindex="0" role="button" aria-expanded="false">Com quanto tempo de antecedência posso
+                agendar?<span class="faq-arrow" aria-hidden="true">▾</span></div>
+              <div class="faq-a" aria-hidden="true">Você pode agendar com até 30 dias de antecedência. Reservas com
+                menos de 1 hora de antecedência não são permitidas para garantir organização.</div>
+            </div>
+            <div class="faq-item" role="listitem">
+              <div class="faq-q" tabindex="0" role="button" aria-expanded="false">Como cancelo um agendamento?<span
+                  class="faq-arrow" aria-hidden="true">▾</span></div>
+              <div class="faq-a" aria-hidden="true">Na seção "Minhas Reservas", clique em "Cancelar" e informe a
+                justificativa. O cancelamento deve ser feito com pelo menos 2 horas de antecedência.</div>
+            </div>
+            <div class="faq-item" role="listitem">
+              <div class="faq-q" tabindex="0" role="button" aria-expanded="false">Posso agendar para outro
+                professor?<span class="faq-arrow" aria-hidden="true">▾</span></div>
+              <div class="faq-a" aria-hidden="true">Não. Cada reserva deve ser feita pelo próprio usuário responsável
+                pela atividade. Isso garante responsabilidade e organização das reservas.</div>
+            </div>
+            <div class="faq-item" role="listitem">
+              <div class="faq-q" tabindex="0" role="button" aria-expanded="false">O que acontece se eu não aparecer na
+                reserva?<span class="faq-arrow" aria-hidden="true">▾</span></div>
+              <div class="faq-a" aria-hidden="true">Após 3 faltas sem aviso prévio, sua conta pode ser suspensa por 30
+                dias. Sempre cancele com antecedência quando não puder comparecer.</div>
+            </div>
+            <div class="faq-item" role="listitem">
+              <div class="faq-q" tabindex="0" role="button" aria-expanded="false">Posso agendar para eventos
+                externos?<span class="faq-arrow" aria-hidden="true">▾</span></div>
+              <div class="faq-a" aria-hidden="true">O auditório pode ser solicitado para eventos externos com aprovação
+                da direção. Entre em contato via suporte para iniciar o processo.</div>
+            </div>
+          </div>
+        </div>
+        <div class="contact-card">
+          <h3>Fale com a equipe</h3>
+          <p>Não encontrou o que precisava? Envie uma mensagem e retornamos em até 24h.</p>
+          <div class="contact-info">
+            <div class="contact-row">
+              <div class="ci" aria-hidden="true">📞</div>
+              <div><strong>Telefone</strong>(85) 99115-9280 — Noah</div>
+            </div>
+            <div class="contact-row">
+              <div class="ci" aria-hidden="true">📧</div>
+              <div><strong>E-mail</strong>noahalves172@gmail.com</div>
+            </div>
+            <div class="contact-row">
+              <div class="ci" aria-hidden="true">🕐</div>
+              <div><strong>Atendimento</strong>Seg a Sex, 07h às 22h</div>
+            </div>
+          </div>
+          <form class="support-form" id="supportForm" novalidate aria-label="Formulário de suporte">
+            <input type="hidden" name="access_key" value="acdf259c-a5d1-480e-92a1-bf975e0f4c64" id="supportAccessKey" />
+            <input type="text" name="name" placeholder="Seu nome" required aria-label="Seu nome" id="supportNome" />
+            <input type="email" name="email" placeholder="Seu e-mail" required aria-label="Seu e-mail"
+              id="supportEmail" />
+            <textarea name="message" placeholder="Descreva sua dúvida ou problema..." rows="4" required
+              aria-label="Mensagem" id="supportMsg"></textarea>
+            <button type="submit" class="btn-support" id="supportBtn">Enviar mensagem</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer role="contentinfo">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a href="#inicio" class="nav-logo" aria-label="AMF – ir ao topo"><span class="dot"
+            aria-hidden="true"></span>AMF</a>
+        <p>Sistema de agendamento de espaços escolares — simples, rápido e acessível para toda a comunidade acadêmica.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Navegação</h4>
+        <a href="#inicio">Início</a><a href="#espacos">Espaços</a><a href="#calendario">Calendário</a><a
+          href="#agendar">Agendar</a><a href="#reservas">Minhas reservas</a><a href="#suporte">Suporte</a>
+      </div>
+      <div class="footer-col">
+        <h4>Espaços</h4>
+        <a href="#agendar">Lab. Línguas</a><a href="#agendar">Lab. Informática</a><a href="#agendar">Auditório</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 AMF. Desenvolvido para a escola.</span>
+      <span>Feito com 💚 para a educação</span>
+    </div>
+  </footer>
+
+  <!-- MODAL SUCESSO -->
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-icon" aria-hidden="true" id="modalIcon">🎉</div>
+      <h2 id="modalTitle">Agendamento recebido!</h2>
+      <p id="modalDesc">Sua reserva foi enviada com sucesso.</p>
+      <button class="btn-primary" onclick="fecharModal()" style="width:100%;justify-content:center;">Perfeito, entendi!
+        ✅</button>
+    </div>
+  </div>
+
+  <!-- EDIT MODAL -->
+  <div class="edit-modal-overlay" id="editModalOverlay" role="dialog" aria-modal="true"
+    aria-labelledby="editModalTitle">
+    <div class="edit-modal">
+      <h2 id="editModalTitle">✏️ Editar agendamento</h2>
+      <div class="edit-form-group">
+        <label>Espaço</label>
+        <select id="editEspaco">
+          <option>Lab. Línguas</option>
+          <option>Lab. Informática</option>
+          <option>Auditório</option>
+        </select>
+      </div>
+      <div class="edit-form-group">
+        <label>Data</label>
+        <input type="date" id="editData" />
+      </div>
+      <div class="edit-form-group">
+        <label>Turma / Disciplina</label>
+        <input type="text" id="editTurma" placeholder="Ex: 1º A – Biologia" />
+      </div>
+      <div class="edit-form-group">
+        <label>Horário <span style="font-size:.75rem;font-weight:400;color:#aaa">(até 2 horários)</span></label>
+        <div class="edit-slots-grid" id="editSlotsGrid"></div>
+        <div style="font-size:.75rem;color:var(--text-muted);margin-top:6px;" id="editHint">Selecione 1 ou 2 horários
+        </div>
+      </div>
+      <div class="edit-modal-footer">
+        <button class="btn-cancel-edit" onclick="fecharEditModal()">Cancelar</button>
+        <button class="btn-save-edit" onclick="salvarEdicao()">💾 Salvar alterações</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMAIL MODAL -->
+  <div class="email-modal-overlay" id="emailModalOverlay" role="dialog" aria-modal="true">
+    <div class="email-modal">
+      <div class="email-header">
+        <div class="from-label">De: Sistema AMF &lt;noreply@amf.edu.br&gt;</div>
+        <div class="from-name">🎓 Antônio Mota Filho — Agendamento</div>
+        <div class="subject" id="emailSubject">Assunto: Confirmação de reserva</div>
+      </div>
+      <div class="email-body">
+        <h3 id="emailTitle">Agendamento recebido! 📅</h3>
+        <p style="color:var(--text-sub);font-size:.88rem;margin-bottom:20px;">Olá, <strong id="emailNome"></strong>!
+          Confira os detalhes abaixo:</p>
+        <div class="email-detail"><strong>Espaço:</strong><span id="emailEspaco"></span></div>
+        <div class="email-detail"><strong>Data:</strong><span id="emailData"></span></div>
+        <div class="email-detail"><strong>Início:</strong><span id="emailHora"></span></div>
+        <div class="email-detail"><strong>Término:</strong><span id="emailFim"></span></div>
+        <div class="email-detail"><strong>Duração:</strong><span id="emailDuracao"></span></div>
+        <div class="email-detail"><strong>Turma:</strong><span id="emailTurma"></span></div>
+        <div class="email-detail"><strong>Status:</strong><span id="emailStatus"></span></div>
+        <div
+          style="background:var(--green-pale);border-radius:10px;padding:14px;margin-top:16px;font-size:.83rem;color:var(--green);">
+          ⚠️ <strong>Lembre-se:</strong> chegue com 5 minutos de antecedência. Cancele com pelo menos 2h de
+          antecedência, caso não possa comparecer.</div>
+      </div>
+      <div class="email-footer-bar">
+        <span>Notificação automática — não responda.</span>
+        <button class="btn-close-email" onclick="fecharEmailModal()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPACE DETAIL MODAL -->
+  <div class="space-modal-overlay" id="spaceModalOverlay" role="dialog" aria-modal="true">
+    <div class="space-modal">
+      <div class="space-modal-img" id="spaceModalImg"></div>
+      <div class="space-modal-body">
+        <h3 id="spaceModalName"></h3>
+        <p id="spaceModalDesc"></p>
+        <div class="space-modal-chips" id="spaceModalChips"></div>
+        <div class="space-modal-footer">
+          <button class="btn-modal-fechar" onclick="fecharSpaceModal()">Fechar</button>
+          <button class="btn-modal-agendar" id="spaceModalAgendar">📅 Agendar este espaço</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast" role="alert" aria-live="assertive">
+    <span class="ti" id="toastIcon" aria-hidden="true"></span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+  <script src="script.js"></script>
+</body>
+</html>
